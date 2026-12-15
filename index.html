@@ -53,7 +53,7 @@
             padding: 10px 16px;
             border-radius: 999px;
             border: 2px solid #fff;
-            background: rgba(15, 23, 42, 0.85);
+            background: rgba(15, 23, 42, 0.88);
             color: #fff;
             font-size: 14px;
             font-weight: 700;
@@ -142,36 +142,40 @@
         captureBtn.addEventListener('click', () => {
             if (!video.videoWidth || !video.videoHeight) return;
 
-            const isPortrait = window.innerHeight >= window.innerWidth;
-            const dpr = Math.min(window.devicePixelRatio || 2, 3);
+            const isPhonePortrait = window.innerHeight >= window.innerWidth;
+            const screenRatio = window.innerWidth / window.innerHeight;
 
-            // Asegurar lienzo vertical cuando el celular está en posición normal
-            let outWidth = Math.round(window.innerWidth * dpr);
-            let outHeight = Math.round(window.innerHeight * dpr);
-            if (isPortrait && outHeight < outWidth) {
-                [outWidth, outHeight] = [outHeight, outWidth];
+            // Definir salida vertical (ej. 1080x1920) cuando el celular está en vertical
+            let outWidth = 1080;
+            let outHeight = Math.round(outWidth / (screenRatio || (9 / 16)));
+
+            if (isPhonePortrait && outHeight <= outWidth) {
+                outWidth = 1080;
+                outHeight = 1920;
+            } else if (!isPhonePortrait && outWidth <= outHeight) {
+                outHeight = 1080;
+                outWidth = 1920;
             }
 
             canvas.width = outWidth;
             canvas.height = outHeight;
 
-            // Si el flujo de video viene apaisado pero la pantalla es vertical,
-            // tomamos una franja vertical centrada de video.videoHeight para evitar que quede acostada
-            let srcW = video.videoWidth;
-            let srcH = video.videoHeight;
-            if (isPortrait && srcW > srcH) {
-                srcW = Math.round(srcH * (outWidth / outHeight));
+            // Si el stream viene apaisado pero la salida es vertical, recortamos el centro verticalmente
+            let effectiveVideoW = video.videoWidth;
+            let effectiveVideoH = video.videoHeight;
+
+            if (outHeight > outWidth && effectiveVideoW > effectiveVideoH) {
+                effectiveVideoW = Math.round(effectiveVideoH * (outWidth / outHeight));
             }
 
-            const videoRatio = srcW / srcH;
-            const screenRatio = outWidth / outHeight;
+            const targetRatio = outWidth / outHeight;
+            let sx = 0, sy = 0, sWidth = effectiveVideoW, sHeight = effectiveVideoH;
 
-            let sx = 0, sy = 0, sWidth = srcW, sHeight = srcH;
-            if (videoRatio > screenRatio) {
-                sWidth = srcH * screenRatio;
+            if (effectiveVideoW / effectiveVideoH > targetRatio) {
+                sWidth = effectiveVideoH * targetRatio;
                 sx = (video.videoWidth - sWidth) / 2;
             } else {
-                sHeight = srcW / screenRatio;
+                sHeight = effectiveVideoW / targetRatio;
                 sy = (video.videoHeight - sHeight) / 2;
             }
 
