@@ -43,23 +43,30 @@
             z-index: 10;
         }
 
-        #switch-camera-btn {
+        .top-btn {
             display: inline-flex;
             align-items: center;
             gap: 6px;
             position: fixed;
             top: 18px;
-            right: 18px;
-            padding: 10px 16px;
+            padding: 10px 14px;
             border-radius: 999px;
             border: 2px solid #fff;
             background: rgba(15, 23, 42, 0.88);
             color: #fff;
-            font-size: 14px;
+            font-size: 13px;
             font-weight: 700;
             cursor: pointer;
             z-index: 999999;
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+        }
+
+        #toggle-orientation-btn {
+            left: 18px;
+        }
+
+        #switch-camera-btn {
+            right: 18px;
         }
 
         #capture-btn {
@@ -90,25 +97,50 @@
         <img id="christmas-frame" src="marco_navideno.png" alt="Marco Navideño">
     </div>
 
-    <button id="switch-camera-btn" type="button">🔄 Cámara trasera</button>
+    <button id="toggle-orientation-btn" class="top-btn" type="button">📐 Horizontal</button>
+    <button id="switch-camera-btn" class="top-btn" type="button">🔄 Cámara trasera</button>
     <button id="capture-btn" type="button" aria-label="Tomar Foto"></button>
     <canvas id="output-canvas"></canvas>
 
     <script>
         const video = document.getElementById('webcam');
         const frame = document.getElementById('christmas-frame');
+        const orientationBtn = document.getElementById('toggle-orientation-btn');
         const switchBtn = document.getElementById('switch-camera-btn');
         const captureBtn = document.getElementById('capture-btn');
         const canvas = document.getElementById('output-canvas');
         const ctx = canvas.getContext('2d');
 
+        // Precargar ambos marcos
+        const verticalSrc = "marco_navideno.png";
+        const horizontalSrc = "marco_navideno_horizontal.png";
+        const preloadV = new Image(); preloadV.src = verticalSrc;
+        const preloadH = new Image(); preloadH.src = horizontalSrc;
+
         let currentStream = null;
         let currentFacingMode = "user";
+        let isLandscapeMode = window.matchMedia("(orientation: landscape)").matches;
 
-        function updateFrameOrientation() {
-            const isLandscape = window.innerWidth > window.innerHeight;
-            frame.src = isLandscape ? "marco_navideno_horizontal.png" : "marco_navideno.png";
+        function applyFrameOrientation(landscape) {
+            isLandscapeMode = landscape;
+            frame.src = isLandscapeMode ? horizontalSrc : verticalSrc;
+            orientationBtn.textContent = isLandscapeMode ? "📐 Vertical" : "📐 Horizontal";
         }
+
+        // Detectar giro automático del celular
+        const landscapeQuery = window.matchMedia("(orientation: landscape)");
+        landscapeQuery.addEventListener("change", (e) => {
+            applyFrameOrientation(e.matches);
+        });
+
+        window.addEventListener("resize", () => {
+            applyFrameOrientation(window.innerWidth > window.innerHeight);
+        });
+
+        // Botón manual por si el celular tiene rotación bloqueada
+        orientationBtn.addEventListener("click", () => {
+            applyFrameOrientation(!isLandscapeMode);
+        });
 
         function stopCurrentStream() {
             if (currentStream) {
@@ -133,7 +165,6 @@
                 video.srcObject = stream;
                 video.classList.toggle('rear-camera', currentFacingMode === "environment");
                 switchBtn.textContent = currentFacingMode === "user" ? "🔄 Cámara trasera" : "🔄 Cámara frontal";
-                updateFrameOrientation();
             } catch (err) {
                 alert("No se pudo acceder o cambiar de cámara. Revisa los permisos.");
                 console.error("Error de cámara:", err);
@@ -145,25 +176,12 @@
             setupCamera(nextMode);
         });
 
-        window.addEventListener('resize', updateFrameOrientation);
-        window.addEventListener('orientationchange', updateFrameOrientation);
-
         captureBtn.addEventListener('click', () => {
             if (!video.videoWidth || !video.videoHeight) return;
 
-            const isLandscape = window.innerWidth > window.innerHeight;
-            const screenRatio = window.innerWidth / window.innerHeight;
-
+            const isLandscape = isLandscapeMode;
             let outWidth = isLandscape ? 1920 : 1080;
-            let outHeight = Math.round(outWidth / (screenRatio || (isLandscape ? 16 / 9 : 9 / 16)));
-
-            if (!isLandscape && outHeight <= outWidth) {
-                outWidth = 1080;
-                outHeight = 1920;
-            } else if (isLandscape && outWidth <= outHeight) {
-                outWidth = 1920;
-                outHeight = 1080;
-            }
+            let outHeight = isLandscape ? 1080 : 1920;
 
             canvas.width = outWidth;
             canvas.height = outHeight;
@@ -171,9 +189,9 @@
             let effectiveVideoW = video.videoWidth;
             let effectiveVideoH = video.videoHeight;
 
-            if (outHeight > outWidth && effectiveVideoW > effectiveVideoH) {
+            if (!isLandscape && effectiveVideoW > effectiveVideoH) {
                 effectiveVideoW = Math.round(effectiveVideoH * (outWidth / outHeight));
-            } else if (outWidth > outHeight && effectiveVideoH > effectiveVideoW) {
+            } else if (isLandscape && effectiveVideoH > effectiveVideoW) {
                 effectiveVideoH = Math.round(effectiveVideoW / (outWidth / outHeight));
             }
 
@@ -206,7 +224,7 @@
         });
 
         window.addEventListener('DOMContentLoaded', () => {
-            updateFrameOrientation();
+            applyFrameOrientation(window.innerWidth > window.innerHeight);
             setupCamera("user");
         });
     </script>
