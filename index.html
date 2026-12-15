@@ -5,31 +5,48 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>¡Foto Navideña en Realidad Aumentada!</title>
     <style>
-        * { margin: 0; padding: 0; box-box: border-box; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
         body, html { width: 100%; height: 100%; overflow: hidden; background-color: #000; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
-        
+
         #camera-container {
-            position: absolute;
-            top: 0; left: 0; width: 100%; height: 100%;
+            position: relative;
+            width: 100%; height: 100%;
             display: flex; justify-content: center; align-items: center;
         }
 
         video {
             width: 100%; height: 100%;
             object-fit: cover;
-            transform: scaleX(-1); /* Efecto espejo natural para selfie */
+            transform: scaleX(-1);
         }
 
-        /* El marco navideño superpuesto */
+        video.rear-camera {
+            transform: scaleX(1);
+        }
+
         #christmas-frame {
             position: absolute;
             top: 0; left: 0; width: 100%; height: 100%;
-            pointer-events: none; /* Permite interactuar a través del marco */
+            pointer-events: none;
             object-fit: fill;
             z-index: 10;
         }
 
-        /* Botón para tomar la foto */
+        #switch-camera-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            padding: 10px 14px;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 255, 255, 0.45);
+            background: rgba(0, 0, 0, 0.55);
+            color: #fff;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            z-index: 20;
+        }
+
         #capture-btn {
             position: absolute;
             bottom: 30px;
@@ -53,7 +70,6 @@
             border: 2px solid rgba(255, 255, 255, 0.8);
         }
 
-        /* Canvas invisible para componer la foto final */
         #output-canvas { display: none; }
     </style>
 </head>
@@ -61,9 +77,9 @@
 
     <div id="camera-container">
         <video id="webcam" autoplay playsinline></video>
-        <!-- Aquí pones el archivo del marco navideño -->
         <img id="christmas-frame" src="marco_navideno.png" alt="Marco Navideño">
-        <button id="capture-btn" aria-label="Tomar Foto"></button>
+        <button id="switch-camera-btn" type="button">Cámara trasera</button>
+        <button id="capture-btn" type="button" aria-label="Tomar Foto"></button>
     </div>
 
     <canvas id="output-canvas"></canvas>
@@ -71,39 +87,57 @@
     <script>
         const video = document.getElementById('webcam');
         const frame = document.getElementById('christmas-frame');
+        const switchBtn = document.getElementById('switch-camera-btn');
         const captureBtn = document.getElementById('capture-btn');
         const canvas = document.getElementById('output-canvas');
         const ctx = canvas.getContext('2d');
 
-        // Iniciar cámara frontal
-        async function setupCamera() {
+        let currentStream = null;
+        let currentFacingMode = "user";
+
+        function stopCurrentStream() {
+            if (currentStream) {
+                currentStream.getTracks().forEach(track => track.stop());
+                currentStream = null;
+            }
+        }
+
+        async function setupCamera(facingMode = currentFacingMode) {
+            stopCurrentStream();
             try {
                 const stream = await navigator.mediaDevices.getUserMedia({
-                    video: { facingMode: "user", width: { ideal: 1080 }, height: { ideal: 1920 } },
+                    video: { facingMode: { ideal: facingMode }, width: { ideal: 1080 }, height: { ideal: 1920 } },
                     audio: false
                 });
+                currentStream = stream;
+                currentFacingMode = facingMode;
                 video.srcObject = stream;
+                video.classList.toggle('rear-camera', currentFacingMode === "environment");
+                switchBtn.textContent = currentFacingMode === "user" ? "Cámara trasera" : "Cámara frontal";
             } catch (err) {
-                alert("Por favor permite el acceso a la cámara para tomarte la foto.");
+                alert("No se pudo cambiar o acceder a la cámara solicitada.");
                 console.error("Error al acceder a la cámara:", err);
             }
         }
 
-        // Tomar y descargar la foto
+        switchBtn.addEventListener('click', () => {
+            const nextMode = currentFacingMode === "user" ? "environment" : "user";
+            setupCamera(nextMode);
+        });
+
         captureBtn.addEventListener('click', () => {
             canvas.width = video.videoWidth;
             canvas.height = video.videoHeight;
 
-            // 1. Dibujar la cámara con efecto espejo (selfie)
-            ctx.translate(canvas.width, 0);
-            ctx.scale(-1, 1);
+            if (currentFacingMode === "user") {
+                ctx.translate(canvas.width, 0);
+                ctx.scale(-1, 1);
+            }
             ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-            ctx.setTransform(1, 0, 0, 1, 0, 0); // restaurar
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
 
-            // 2. Dibujar el marco navideño encima
             ctx.drawImage(frame, 0, 0, canvas.width, canvas.height);
 
-            // 3. Descargar la imagen
             const dataUrl = canvas.toDataURL('image/png');
             const link = document.createElement('a');
             link.download = `Foto_Navidad_${Date.now()}.png`;
@@ -111,7 +145,7 @@
             link.click();
         });
 
-        window.addEventListener('load', setupCamera);
+        window.addEventListener('load', () => setupCamera("user"));
     </script>
 </body>
 </html>
