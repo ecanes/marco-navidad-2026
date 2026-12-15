@@ -37,7 +37,7 @@
             transform: scaleX(1);
         }
 
-        /* Ocupa el espacio disponible sin aplastar ni reducir el encuadre de la cámara */
+        /* Visualización amplia en vertical */
         #christmas-frame {
             position: absolute;
             top: 0; left: 0;
@@ -46,6 +46,13 @@
             pointer-events: none;
             object-fit: contain;
             z-index: 10;
+            transition: transform 0.2s ease;
+        }
+
+        /* En horizontal, ampliamos solo la visualización para que no se vea chiquito entre las barras */
+        #camera-container.landscape-view #christmas-frame {
+            object-fit: cover;
+            transform: scale(1.04);
         }
 
         .top-btn {
@@ -92,7 +99,6 @@
             transform: translateX(-50%) scale(0.92);
         }
 
-        /* Vista previa clara tras tomar la foto */
         #preview-modal {
             display: none;
             position: fixed;
@@ -170,6 +176,7 @@
 
     <script>
         const video = document.getElementById('webcam');
+        const cameraContainer = document.getElementById('camera-container');
         const frame = document.getElementById('christmas-frame');
         const orientationBtn = document.getElementById('toggle-orientation-btn');
         const switchBtn = document.getElementById('switch-camera-btn');
@@ -199,6 +206,7 @@
 
         function applyFrameOrientation(landscape) {
             isLandscapeMode = landscape;
+            cameraContainer.classList.toggle("landscape-view", isLandscapeMode);
             frame.src = isLandscapeMode ? horizontalSrc : verticalSrc;
             orientationBtn.textContent = isLandscapeMode ? "📐 Vertical" : "📐 Horizontal";
         }
