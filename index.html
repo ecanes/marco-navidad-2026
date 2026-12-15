@@ -2,13 +2,13 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>¡Foto Navideña en Realidad Aumentada!</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         html, body {
             width: 100%;
-            height: 100%;
+            height: 100dvh;
             overflow: hidden;
             background-color: #000;
             font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
@@ -17,14 +17,16 @@
         #camera-container {
             position: relative;
             width: 100%;
-            height: 100%;
+            height: 100dvh;
             overflow: hidden;
+            background-color: #000;
         }
 
         video {
             position: absolute;
             top: 0; left: 0;
-            width: 100%; height: 100%;
+            width: 100%;
+            height: 100%;
             object-fit: cover;
             transform: scaleX(-1);
             z-index: 1;
@@ -36,10 +38,13 @@
 
         #christmas-frame {
             position: absolute;
-            top: 0; left: 0;
-            width: 100%; height: 100%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 100%;
+            height: 100%;
             pointer-events: none;
-            object-fit: fill;
+            object-fit: contain;
             z-index: 10;
         }
 
@@ -48,11 +53,11 @@
             align-items: center;
             gap: 6px;
             position: fixed;
-            top: 18px;
-            padding: 10px 14px;
+            top: max(14px, env(safe-area-inset-top));
+            padding: 9px 14px;
             border-radius: 999px;
-            border: 2px solid #fff;
-            background: rgba(15, 23, 42, 0.88);
+            border: 1.5px solid #fff;
+            background: rgba(15, 23, 42, 0.85);
             color: #fff;
             font-size: 13px;
             font-weight: 700;
@@ -62,20 +67,20 @@
         }
 
         #toggle-orientation-btn {
-            left: 18px;
+            left: max(14px, env(safe-area-inset-left));
         }
 
         #switch-camera-btn {
-            right: 18px;
+            right: max(14px, env(safe-area-inset-right));
         }
 
         #capture-btn {
             display: block;
             position: fixed;
-            bottom: 30px;
+            bottom: max(22px, env(safe-area-inset-bottom));
             left: 50%;
             transform: translateX(-50%);
-            width: 75px; height: 75px;
+            width: 72px; height: 72px;
             border-radius: 50%;
             background: radial-gradient(circle, #ff3b30 0%, #b30000 100%);
             border: 5px solid #fff;
@@ -98,8 +103,9 @@
     </div>
 
     <button id="toggle-orientation-btn" class="top-btn" type="button">📐 Horizontal</button>
-    <button id="switch-camera-btn" class="top-btn" type="button">🔄 Cámara trasera</button>
+    <button id="switch-camera-btn" class="top-btn" type="button">🔄 Cámara</button>
     <button id="capture-btn" type="button" aria-label="Tomar Foto"></button>
+
     <canvas id="output-canvas"></canvas>
 
     <script>
@@ -111,11 +117,16 @@
         const canvas = document.getElementById('output-canvas');
         const ctx = canvas.getContext('2d');
 
-        // Precargar ambos marcos
         const verticalSrc = "marco_navideno.png";
         const horizontalSrc = "marco_navideno_horizontal.png";
-        const preloadV = new Image(); preloadV.src = verticalSrc;
-        const preloadH = new Image(); preloadH.src = horizontalSrc;
+
+        const frameV = new Image();
+        frameV.crossOrigin = "anonymous";
+        frameV.src = verticalSrc;
+
+        const frameH = new Image();
+        frameH.crossOrigin = "anonymous";
+        frameH.src = horizontalSrc;
 
         let currentStream = null;
         let currentFacingMode = "user";
@@ -127,7 +138,6 @@
             orientationBtn.textContent = isLandscapeMode ? "📐 Vertical" : "📐 Horizontal";
         }
 
-        // Detectar giro automático del celular
         const landscapeQuery = window.matchMedia("(orientation: landscape)");
         landscapeQuery.addEventListener("change", (e) => {
             applyFrameOrientation(e.matches);
@@ -137,7 +147,6 @@
             applyFrameOrientation(window.innerWidth > window.innerHeight);
         });
 
-        // Botón manual por si el celular tiene rotación bloqueada
         orientationBtn.addEventListener("click", () => {
             applyFrameOrientation(!isLandscapeMode);
         });
@@ -164,7 +173,7 @@
                 currentFacingMode = facingMode;
                 video.srcObject = stream;
                 video.classList.toggle('rear-camera', currentFacingMode === "environment");
-                switchBtn.textContent = currentFacingMode === "user" ? "🔄 Cámara trasera" : "🔄 Cámara frontal";
+                switchBtn.textContent = currentFacingMode === "user" ? "🔄 Trasera" : "🔄 Frontal";
             } catch (err) {
                 alert("No se pudo acceder o cambiar de cámara. Revisa los permisos.");
                 console.error("Error de cámara:", err);
@@ -179,9 +188,8 @@
         captureBtn.addEventListener('click', () => {
             if (!video.videoWidth || !video.videoHeight) return;
 
-            const isLandscape = isLandscapeMode;
-            let outWidth = isLandscape ? 1920 : 1080;
-            let outHeight = isLandscape ? 1080 : 1920;
+            const outWidth = isLandscapeMode ? 1920 : 1080;
+            const outHeight = isLandscapeMode ? 1080 : 1920;
 
             canvas.width = outWidth;
             canvas.height = outHeight;
@@ -189,9 +197,9 @@
             let effectiveVideoW = video.videoWidth;
             let effectiveVideoH = video.videoHeight;
 
-            if (!isLandscape && effectiveVideoW > effectiveVideoH) {
+            if (!isLandscapeMode && effectiveVideoW > effectiveVideoH) {
                 effectiveVideoW = Math.round(effectiveVideoH * (outWidth / outHeight));
-            } else if (isLandscape && effectiveVideoH > effectiveVideoW) {
+            } else if (isLandscapeMode && effectiveVideoH > effectiveVideoW) {
                 effectiveVideoH = Math.round(effectiveVideoW / (outWidth / outHeight));
             }
 
@@ -214,11 +222,12 @@
             ctx.drawImage(video, sx, sy, sWidth, sHeight, 0, 0, outWidth, outHeight);
             ctx.restore();
 
-            ctx.drawImage(frame, 0, 0, outWidth, outHeight);
+            const activeFrameImg = isLandscapeMode ? frameH : frameV;
+            ctx.drawImage(activeFrameImg, 0, 0, outWidth, outHeight);
 
             const dataUrl = canvas.toDataURL('image/png');
             const link = document.createElement('a');
-            link.download = `Foto_Navidad_${isLandscape ? 'Grupal' : 'Vertical'}_${Date.now()}.png`;
+            link.download = `Foto_Navidad_${isLandscapeMode ? 'Grupal' : 'Vertical'}_${Date.now()}.png`;
             link.href = dataUrl;
             link.click();
         });
