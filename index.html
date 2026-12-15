@@ -105,6 +105,11 @@
         let currentStream = null;
         let currentFacingMode = "user";
 
+        function updateFrameOrientation() {
+            const isLandscape = window.innerWidth > window.innerHeight;
+            frame.src = isLandscape ? "marco_navideno_horizontal.png" : "marco_navideno.png";
+        }
+
         function stopCurrentStream() {
             if (currentStream) {
                 currentStream.getTracks().forEach(track => track.stop());
@@ -118,8 +123,8 @@
                 const stream = await navigator.mediaDevices.getUserMedia({
                     video: {
                         facingMode: { ideal: facingMode },
-                        width: { ideal: 1080 },
-                        height: { ideal: 1920 }
+                        width: { ideal: 1920 },
+                        height: { ideal: 1080 }
                     },
                     audio: false
                 });
@@ -128,8 +133,9 @@
                 video.srcObject = stream;
                 video.classList.toggle('rear-camera', currentFacingMode === "environment");
                 switchBtn.textContent = currentFacingMode === "user" ? "🔄 Cámara trasera" : "🔄 Cámara frontal";
+                updateFrameOrientation();
             } catch (err) {
-                alert("No se pudo acceder o cambiar de cámara. Revisa los permisos del navegador.");
+                alert("No se pudo acceder o cambiar de cámara. Revisa los permisos.");
                 console.error("Error de cámara:", err);
             }
         }
@@ -139,33 +145,36 @@
             setupCamera(nextMode);
         });
 
+        window.addEventListener('resize', updateFrameOrientation);
+        window.addEventListener('orientationchange', updateFrameOrientation);
+
         captureBtn.addEventListener('click', () => {
             if (!video.videoWidth || !video.videoHeight) return;
 
-            const isPhonePortrait = window.innerHeight >= window.innerWidth;
+            const isLandscape = window.innerWidth > window.innerHeight;
             const screenRatio = window.innerWidth / window.innerHeight;
 
-            // Definir salida vertical (ej. 1080x1920) cuando el celular está en vertical
-            let outWidth = 1080;
-            let outHeight = Math.round(outWidth / (screenRatio || (9 / 16)));
+            let outWidth = isLandscape ? 1920 : 1080;
+            let outHeight = Math.round(outWidth / (screenRatio || (isLandscape ? 16 / 9 : 9 / 16)));
 
-            if (isPhonePortrait && outHeight <= outWidth) {
+            if (!isLandscape && outHeight <= outWidth) {
                 outWidth = 1080;
                 outHeight = 1920;
-            } else if (!isPhonePortrait && outWidth <= outHeight) {
-                outHeight = 1080;
+            } else if (isLandscape && outWidth <= outHeight) {
                 outWidth = 1920;
+                outHeight = 1080;
             }
 
             canvas.width = outWidth;
             canvas.height = outHeight;
 
-            // Si el stream viene apaisado pero la salida es vertical, recortamos el centro verticalmente
             let effectiveVideoW = video.videoWidth;
             let effectiveVideoH = video.videoHeight;
 
             if (outHeight > outWidth && effectiveVideoW > effectiveVideoH) {
                 effectiveVideoW = Math.round(effectiveVideoH * (outWidth / outHeight));
+            } else if (outWidth > outHeight && effectiveVideoH > effectiveVideoW) {
+                effectiveVideoH = Math.round(effectiveVideoW / (outWidth / outHeight));
             }
 
             const targetRatio = outWidth / outHeight;
@@ -191,12 +200,15 @@
 
             const dataUrl = canvas.toDataURL('image/png');
             const link = document.createElement('a');
-            link.download = `Foto_Navidad_${Date.now()}.png`;
+            link.download = `Foto_Navidad_${isLandscape ? 'Grupal' : 'Vertical'}_${Date.now()}.png`;
             link.href = dataUrl;
             link.click();
         });
 
-        window.addEventListener('DOMContentLoaded', () => setupCamera("user"));
+        window.addEventListener('DOMContentLoaded', () => {
+            updateFrameOrientation();
+            setupCamera("user");
+        });
     </script>
 </body>
 </html>
