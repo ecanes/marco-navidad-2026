@@ -44,19 +44,22 @@
         }
 
         #switch-camera-btn {
-            display: block;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
             position: fixed;
-            bottom: 42px;
-            right: 24px;
-            padding: 12px 16px;
+            top: 18px;
+            right: 18px;
+            padding: 10px 16px;
             border-radius: 999px;
             border: 2px solid #fff;
-            background: rgba(0, 0, 0, 0.75);
+            background: rgba(15, 23, 42, 0.85);
             color: #fff;
-            font-size: 13px;
+            font-size: 14px;
             font-weight: 700;
             cursor: pointer;
-            z-index: 9999;
+            z-index: 999999;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
         }
 
         #capture-btn {
@@ -71,7 +74,7 @@
             border: 5px solid #fff;
             box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
             cursor: pointer;
-            z-index: 9999;
+            z-index: 999999;
         }
         #capture-btn:active {
             transform: translateX(-50%) scale(0.92);
@@ -87,7 +90,7 @@
         <img id="christmas-frame" src="marco_navideno.png" alt="Marco Navideño">
     </div>
 
-    <button id="switch-camera-btn" type="button">🔄 Cámara</button>
+    <button id="switch-camera-btn" type="button">🔄 Cámara trasera</button>
     <button id="capture-btn" type="button" aria-label="Tomar Foto"></button>
     <canvas id="output-canvas"></canvas>
 
@@ -124,6 +127,7 @@
                 currentFacingMode = facingMode;
                 video.srcObject = stream;
                 video.classList.toggle('rear-camera', currentFacingMode === "environment");
+                switchBtn.textContent = currentFacingMode === "user" ? "🔄 Cámara trasera" : "🔄 Cámara frontal";
             } catch (err) {
                 alert("No se pudo acceder o cambiar de cámara. Revisa los permisos del navegador.");
                 console.error("Error de cámara:", err);
@@ -138,27 +142,36 @@
         captureBtn.addEventListener('click', () => {
             if (!video.videoWidth || !video.videoHeight) return;
 
-            // Usar exactamente la proporción de la pantalla del celular en alta resolución (x2)
+            const isPortrait = window.innerHeight >= window.innerWidth;
             const dpr = Math.min(window.devicePixelRatio || 2, 3);
-            const outWidth = Math.round(window.innerWidth * dpr);
-            const outHeight = Math.round(window.innerHeight * dpr);
+
+            // Asegurar lienzo vertical cuando el celular está en posición normal
+            let outWidth = Math.round(window.innerWidth * dpr);
+            let outHeight = Math.round(window.innerHeight * dpr);
+            if (isPortrait && outHeight < outWidth) {
+                [outWidth, outHeight] = [outHeight, outWidth];
+            }
 
             canvas.width = outWidth;
             canvas.height = outHeight;
 
-            // Calcular recorte tipo "object-fit: cover" para que coincida 1:1 con lo que se ve en pantalla
-            const videoRatio = video.videoWidth / video.videoHeight;
+            // Si el flujo de video viene apaisado pero la pantalla es vertical,
+            // tomamos una franja vertical centrada de video.videoHeight para evitar que quede acostada
+            let srcW = video.videoWidth;
+            let srcH = video.videoHeight;
+            if (isPortrait && srcW > srcH) {
+                srcW = Math.round(srcH * (outWidth / outHeight));
+            }
+
+            const videoRatio = srcW / srcH;
             const screenRatio = outWidth / outHeight;
 
-            let sx = 0, sy = 0, sWidth = video.videoWidth, sHeight = video.videoHeight;
-
+            let sx = 0, sy = 0, sWidth = srcW, sHeight = srcH;
             if (videoRatio > screenRatio) {
-                // El video es más ancho que la pantalla: recortar lados
-                sWidth = video.videoHeight * screenRatio;
+                sWidth = srcH * screenRatio;
                 sx = (video.videoWidth - sWidth) / 2;
             } else {
-                // El video es más alto que la pantalla: recortar arriba/abajo
-                sHeight = video.videoWidth / screenRatio;
+                sHeight = srcW / screenRatio;
                 sy = (video.videoHeight - sHeight) / 2;
             }
 
@@ -170,7 +183,6 @@
             ctx.drawImage(video, sx, sy, sWidth, sHeight, 0, 0, outWidth, outHeight);
             ctx.restore();
 
-            // Dibujar el marco encima exactamente como se ve en pantalla
             ctx.drawImage(frame, 0, 0, outWidth, outHeight);
 
             const dataUrl = canvas.toDataURL('image/png');
@@ -180,7 +192,7 @@
             link.click();
         });
 
-        window.addEventListener('load', () => setupCamera("user"));
+        window.addEventListener('DOMContentLoaded', () => setupCamera("user"));
     </script>
 </body>
 </html>
