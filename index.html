@@ -37,7 +37,6 @@
             transform: scaleX(1);
         }
 
-        /* Visualización amplia en vertical */
         #christmas-frame {
             position: absolute;
             top: 0; left: 0;
@@ -49,7 +48,6 @@
             transition: transform 0.2s ease;
         }
 
-        /* En horizontal, ampliamos solo la visualización para que no se vea chiquito entre las barras */
         #camera-container.landscape-view #christmas-frame {
             object-fit: cover;
             transform: scale(1.04);
@@ -81,10 +79,11 @@
             right: max(12px, env(safe-area-inset-right));
         }
 
+        /* Botón de disparo: abajo al centro en vertical */
         #capture-btn {
             display: block;
             position: fixed;
-            bottom: max(18px, env(safe-area-inset-bottom));
+            bottom: max(20px, env(safe-area-inset-bottom));
             left: 50%;
             transform: translateX(-50%);
             width: 72px; height: 72px;
@@ -94,16 +93,31 @@
             box-shadow: 0 4px 15px rgba(0, 0, 0, 0.55);
             cursor: pointer;
             z-index: 999999;
+            transition: transform 0.15s ease;
         }
         #capture-btn:active {
             transform: translateX(-50%) scale(0.92);
+        }
+
+        /* En horizontal: mover el botón a un lateral derecho para facilitar la selfie grupal */
+        #camera-container.landscape-view ~ #capture-btn {
+            bottom: auto;
+            left: auto;
+            top: 50%;
+            right: max(18px, env(safe-area-inset-right));
+            transform: translateY(-50%);
+            width: 68px;
+            height: 68px;
+        }
+        #camera-container.landscape-view ~ #capture-btn:active {
+            transform: translateY(-50%) scale(0.92);
         }
 
         #preview-modal {
             display: none;
             position: fixed;
             inset: 0;
-            background: rgba(5, 8, 15, 0.94);
+            background: rgba(5, 8, 15, 0.95);
             z-index: 1000000;
             flex-direction: column;
             justify-content: center;
@@ -118,10 +132,17 @@
 
         #preview-image {
             max-width: 100%;
-            max-height: 72dvh;
+            max-height: 70dvh;
             border-radius: 12px;
             box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7);
             object-fit: contain;
+        }
+
+        .preview-hint {
+            font-size: 12px;
+            color: #cbd5e1;
+            text-align: center;
+            max-width: 340px;
         }
 
         .preview-actions {
@@ -166,8 +187,9 @@
 
     <div id="preview-modal" role="dialog" aria-modal="true">
         <img id="preview-image" alt="Vista previa de tu foto navideña">
+        <p class="preview-hint">En iPhone puedes tocar "Guardar / Compartir" o mantener presionada la imagen y elegir "Agregar a Fotos".</p>
         <div class="preview-actions">
-            <button id="download-confirm-btn" class="action-btn" type="button">⬇️ Descargar foto</button>
+            <button id="download-confirm-btn" class="action-btn" type="button">⬇️ Guardar / Compartir</button>
             <button id="retake-btn" class="action-btn" type="button">↩️ Tomar otra</button>
         </div>
     </div>
@@ -202,7 +224,9 @@
         let currentStream = null;
         let currentFacingMode = "user";
         let isLandscapeMode = window.matchMedia("(orientation: landscape)").matches;
-        let lastGeneratedDataUrl = "";
+        let lastBlob = null;
+        let lastFileName = "";
+        let lastDataUrl = "";
 
         function applyFrameOrientation(landscape) {
             isLandscapeMode = landscape;
@@ -258,11 +282,44 @@
             setupCamera(nextMode);
         });
 
-        function triggerDownload(dataUrl) {
+        async function saveOrSharePhoto() {
+            if (!lastBlob && !lastDataUrl) return;
+
+            const fileName = lastFileName || `Foto_Navidad_${Date.now()}.png`;
+            const file = lastBlob ? new File([lastBlob], fileName, { type: "image/png" }) : null;
+
+            // En iPhone/móviles modernos, navigator.share con archivo permite "Guardar imagen" directamente
+            if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+                try {
+                    await navigator.share({
+                        files: [file],
+                        title: "Foto Navideña"
+                    });
+                    return;
+                } catch (err) {
+                    if (err && err.name === "AbortError") return;
+                }
+            }
+
+            // Respaldo con Blob URL (más confiable que dataURL en navegadores móviles)
+            if (lastBlob) {
+                const blobUrl = URL.createObjectURL(lastBlob);
+                const link = document.createElement('a');
+                link.download = fileName;
+                link.href = blobUrl;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                setTimeout(() => URL.revokeObjectURL(blobUrl), 4000);
+                return;
+            }
+
             const link = document.createElement('a');
-            link.download = `Foto_Navidad_${isLandscapeMode ? 'Grupal' : 'Vertical'}_${Date.now()}.png`;
-            link.href = dataUrl;
+            link.download = fileName;
+            link.href = lastDataUrl;
+            document.body.appendChild(link);
             link.click();
+            document.body.removeChild(link);
         }
 
         captureBtn.addEventListener('click', () => {
@@ -305,16 +362,18 @@
             const activeFrameImg = isLandscapeMode ? frameH : frameV;
             ctx.drawImage(activeFrameImg, 0, 0, outWidth, outHeight);
 
-            lastGeneratedDataUrl = canvas.toDataURL('image/png');
-            previewImage.src = lastGeneratedDataUrl;
+            lastFileName = `Foto_Navidad_${isLandscapeMode ? 'Grupal' : 'Vertical'}_${Date.now()}.png`;
+            lastDataUrl = canvas.toDataURL('image/png');
+            previewImage.src = lastDataUrl;
+
+            canvas.toBlob((blob) => {
+                lastBlob = blob;
+            }, "image/png");
+
             previewModal.classList.add('active');
         });
 
-        downloadConfirmBtn.addEventListener('click', () => {
-            if (lastGeneratedDataUrl) {
-                triggerDownload(lastGeneratedDataUrl);
-            }
-        });
+        downloadConfirmBtn.addEventListener('click', saveOrSharePhoto);
 
         retakeBtn.addEventListener('click', () => {
             previewModal.classList.remove('active');
